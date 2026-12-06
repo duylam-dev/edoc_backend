@@ -45,6 +45,7 @@ def build_user_out(user: User) -> UserOut:
         department=user.department,
         co_so=user.co_so,
         is_active=user.is_active,
+        must_change_password=bool(getattr(user, "must_change_password", False)),
         role_code=user.role.code if user.role else "",
         role_name=user.role.name if user.role else "",
         permissions=get_user_permission_codes(user),
@@ -218,6 +219,7 @@ def change_password(
             detail="Mật khẩu hiện tại không đúng",
         )
     db_user.password_hash = hash_password(body.new_password)
+    db_user.must_change_password = False
     redis_svc.revoke_all_user_refresh_tokens(db_user.id)
     write_audit_log(
         db,

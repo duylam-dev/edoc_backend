@@ -39,6 +39,7 @@ class UserOut(BaseModel):
     department: str
     co_so: str
     is_active: bool
+    must_change_password: bool = False
     role_code: str
     role_name: str
     permissions: list[str]
@@ -78,6 +79,17 @@ class RefreshRequest(BaseModel):
 class ChangePasswordRequest(BaseModel):
     current_password: str = Field(..., min_length=1)
     new_password: str = Field(..., min_length=6, max_length=128)
+
+
+class AdminResetPasswordRequest(BaseModel):
+    new_password: str | None = Field(default=None, min_length=6, max_length=128)
+
+
+class AdminResetPasswordOut(BaseModel):
+    user_id: int
+    username: str
+    temporary_password: str
+    must_change_password: bool
 
 
 class TokenResponse(BaseModel):

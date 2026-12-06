@@ -38,6 +38,9 @@ def _ensure_missing_columns() -> None:
             ("cycle_months", "ALTER TABLE epayment_recurring_items ADD COLUMN cycle_months INTEGER NOT NULL DEFAULT 1"),
             ("start_month", "ALTER TABLE epayment_recurring_items ADD COLUMN start_month VARCHAR(7) NOT NULL DEFAULT ''"),
         ],
+        "users": [
+            ("must_change_password", "ALTER TABLE users ADD COLUMN must_change_password BOOLEAN NOT NULL DEFAULT 0"),
+        ],
     }
     with engine.begin() as conn:
         for table_name, migrations in table_migrations.items():

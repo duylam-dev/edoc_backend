@@ -70,6 +70,8 @@ from app.models.auth import AuditLog, Permission, Role, RolePermission, User
 from app.models.catalog import CatalogItem
 from app.models.documents import DocumentFile
 from app.schemas.auth import (
+    AdminResetPasswordOut,
+    AdminResetPasswordRequest,
     AuditLogOut,
     PermissionOut,
     RoleOut,
@@ -135,6 +137,7 @@ def create_user(
         co_so=body.co_so.strip() or "HO",
         password_hash=hash_password(body.password),
         is_active=body.is_active,
+        must_change_password=True,
         role_id=role.id,
     )
     db.add(user)
@@ -152,6 +155,50 @@ def create_user(
     invalidate_user_cache(user.username)
     db.refresh(user)
     return build_user_out(user)
+
+
+@router.post("/users/{user_id}/reset-password", response_model=AdminResetPasswordOut)
+def reset_user_password(
+    user_id: int,
+    body: AdminResetPasswordRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permissions("users:manage")),
+    redis_svc: RedisService = Depends(get_redis),
+):
+    import secrets
+    import string
+
+    user = db.get(User, user_id)
+    if not user:
+        raise HTTPException(status_code=404, detail="Không tìm thấy người dùng")
+
+    if body.new_password:
+        temp_pw = body.new_password
+    else:
+        alphabet = string.ascii_letters + string.digits
+        temp_pw = "".join(secrets.choice(alphabet) for _ in range(10))
+
+    user.password_hash = hash_password(temp_pw)
+    user.must_change_password = True
+    redis_svc.revoke_all_user_refresh_tokens(user.id)
+    write_audit_log(
+        db,
+        current_user,
+        "USER_RESET_PASSWORD",
+        "users",
+        user.id,
+        {"username": user.username},
+        get_client_ip(request),
+    )
+    db.commit()
+    invalidate_user_cache(user.username)
+    return AdminResetPasswordOut(
+        user_id=user.id,
+        username=user.username,
+        temporary_password=temp_pw,
+        must_change_password=True,
+    )
 
 
 @router.patch("/users/{user_id}", response_model=UserOut)
@@ -203,6 +250,50 @@ def update_user(
     invalidate_user_cache(user.username)
     db.refresh(user)
     return build_user_out(user)
+
+
+@router.post("/users/{user_id}/reset-password", response_model=AdminResetPasswordOut)
+def reset_user_password(
+    user_id: int,
+    body: AdminResetPasswordRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permissions("users:manage")),
+    redis_svc: RedisService = Depends(get_redis),
+):
+    import secrets
+    import string
+
+    user = db.get(User, user_id)
+    if not user:
+        raise HTTPException(status_code=404, detail="Không tìm thấy người dùng")
+
+    if body.new_password:
+        temp_pw = body.new_password
+    else:
+        alphabet = string.ascii_letters + string.digits
+        temp_pw = "".join(secrets.choice(alphabet) for _ in range(10))
+
+    user.password_hash = hash_password(temp_pw)
+    user.must_change_password = True
+    redis_svc.revoke_all_user_refresh_tokens(user.id)
+    write_audit_log(
+        db,
+        current_user,
+        "USER_RESET_PASSWORD",
+        "users",
+        user.id,
+        {"username": user.username},
+        get_client_ip(request),
+    )
+    db.commit()
+    invalidate_user_cache(user.username)
+    return AdminResetPasswordOut(
+        user_id=user.id,
+        username=user.username,
+        temporary_password=temp_pw,
+        must_change_password=True,
+    )
 
 
 @router.delete("/users/{user_id}")
