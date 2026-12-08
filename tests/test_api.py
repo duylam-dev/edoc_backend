@@ -286,14 +286,14 @@ def test_workflow_minio_and_excel_roundtrip(client):
     vanthu_tok = _login(tc, "tramanh", "Vanthu@123")["access_token"]
     headers = {"Authorization": f"Bearer {vanthu_tok}"}
 
-    # 1. Check VBNB auto-numbering starts at 155/YYYY/.../MDT
+    # 1. Check VBNB auto-numbering is independent per loai_vb
     code_res = tc.get(
         "/api/v1/registers/vb-noi-bo/next-code?loai_vb=Quyết định&year=2026", headers=headers
     )
     assert code_res.status_code == 200
-    assert code_res.json()["so_vb"] == "155/2026/QĐ/MDT"
+    assert code_res.json()["so_vb"] == "1/2026/QĐ/MDT"
 
-    # 2. Create VBNB
+    # 2. Create VBNB Quyết định (#1) and verify next Quyết định is #2 while Thông báo is still #1
     vbnb = tc.post(
         "/api/v1/registers/vb-noi-bo",
         headers=headers,
@@ -304,7 +304,38 @@ def test_workflow_minio_and_excel_roundtrip(client):
         },
     )
     assert vbnb.status_code == 201
+    assert vbnb.json()["so_vb"] == "1/2026/QĐ/MDT"
     vbnb_id = vbnb.json()["id"]
+
+    next_qd = tc.get(
+        "/api/v1/registers/vb-noi-bo/next-code?loai_vb=Quyết định&year=2026", headers=headers
+    )
+    assert next_qd.status_code == 200
+    assert next_qd.json()["so_vb"] == "2/2026/QĐ/MDT"
+
+    next_tb = tc.get(
+        "/api/v1/registers/vb-noi-bo/next-code?loai_vb=Thông báo&year=2026", headers=headers
+    )
+    assert next_tb.status_code == 200
+    assert next_tb.json()["so_vb"] == "1/2026/TB/MDT"
+
+    # Create 153/TB and verify next Thông báo is 154/2026/TB/MDT
+    tb_153 = tc.post(
+        "/api/v1/registers/vb-noi-bo",
+        headers=headers,
+        json={
+            "so_vb": "153/2026/TB/MDT",
+            "loai_vb": "Thông báo",
+            "trich_yeu": "Thông báo 153",
+            "ngay_vb": "2026-11-30",
+        },
+    )
+    assert tb_153.status_code == 201
+    next_tb_154 = tc.get(
+        "/api/v1/registers/vb-noi-bo/next-code?loai_vb=Thông báo&year=2026", headers=headers
+    )
+    assert next_tb_154.status_code == 200
+    assert next_tb_154.json()["so_vb"] == "154/2026/TB/MDT"
 
     # 3. Upload scan file to MinIO
     up = tc.post(

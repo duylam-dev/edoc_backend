@@ -143,14 +143,36 @@ def calc_archive_expiry_status(
 
 def get_next_vbnb_code(db: Session, loai_vb: str = "Thông báo", year: int | None = None) -> str:
     target_year = year or vn_today().year
-    max_seq = 154
-    existing_codes = db.scalars(select(InternalDocument.so_vb)).all()
-    for code in existing_codes:
-        m = re.match(r"^(\d+)\s*/\s*(\d{4})", str(code or ""))
-        if m:
-            seq = int(m.group(1))
-            y = int(m.group(2))
-            if y == target_year and seq > max_seq:
-                max_seq = seq
     abbr = VBNB_TYPE_CODES.get(loai_vb, "VB")
+    abbr_upper = abbr.upper()
+    max_seq = 0
+
+    rows = db.execute(
+        select(InternalDocument.so_vb, InternalDocument.loai_vb, InternalDocument.ngay_vb)
+    ).all()
+    for code, row_loai_vb, row_ngay_vb in rows:
+        code_str = str(code or "").strip()
+        if not code_str:
+            continue
+        # Match full format: 153/2026/TB/MDT or 153/2026/TB
+        m_full = re.match(r"^(\d+)\s*/\s*(\d{4})\s*/\s*([^/\s]+)", code_str)
+        if m_full:
+            seq = int(m_full.group(1))
+            y = int(m_full.group(2))
+            code_abbr = m_full.group(3).strip().upper()
+            if y == target_year and (code_abbr == abbr_upper or (row_loai_vb or "").strip() == loai_vb):
+                if seq > max_seq:
+                    max_seq = seq
+            continue
+
+        # Match short format: 153/TB or 153/VB
+        m_short = re.match(r"^(\d+)\s*/\s*([^/\s]+)", code_str)
+        if m_short:
+            seq = int(m_short.group(1))
+            code_abbr = m_short.group(2).strip().upper()
+            row_year = row_ngay_vb.year if row_ngay_vb else target_year
+            if row_year == target_year and (code_abbr == abbr_upper or (row_loai_vb or "").strip() == loai_vb):
+                if seq > max_seq:
+                    max_seq = seq
+
     return f"{max_seq + 1}/{target_year}/{abbr}/MDT"
