@@ -23,6 +23,18 @@ VBNB_TYPE_CODES: dict[str, str] = {
     "Cam kết điều trị": "CKĐT",
 }
 
+VBNB_START_NUMBERS: dict[str, int] = {
+    "Thông báo": 160,
+    "Quyết định": 159,
+    "Tờ trình": 158,
+    "Giấy ủy quyền": 1,
+    "Giấy giới thiệu": 1,
+    "Giấy mời": 1,
+    "Biên bản": 1,
+    "Công văn": 155,
+    "Nghị quyết": 1,
+}
+
 SECRET_LEVELS = {"Mật", "Khẩn - Mật"}
 
 
@@ -145,7 +157,8 @@ def get_next_vbnb_code(db: Session, loai_vb: str = "Thông báo", year: int | No
     target_year = year or vn_today().year
     abbr = VBNB_TYPE_CODES.get(loai_vb, "VB")
     abbr_upper = abbr.upper()
-    max_seq = 0
+    start_num = VBNB_START_NUMBERS.get(loai_vb, 1)
+    max_seq = max(0, start_num - 1)
 
     rows = db.execute(
         select(InternalDocument.so_vb, InternalDocument.loai_vb, InternalDocument.ngay_vb)
